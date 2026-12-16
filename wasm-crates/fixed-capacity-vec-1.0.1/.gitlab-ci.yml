@@ -1,0 +1,91 @@
+
+stages:
+  - check
+  - test
+  - comprehensive
+
+default:
+  before_script:
+    # Print version info for debugging
+    - rustc --version ||true
+    - cargo --version ||true
+
+# Official language image. Look for the different tagged releases at:
+# https://hub.docker.com/r/library/rust/tags/
+image: "rust:latest"
+
+cargo-test:
+  stage: check
+  script:
+    - maint/ci-test-full
+
+cargo-fmt:
+  stage: check
+  script:
+    - rustup component add rustfmt
+    - cargo fmt --verbose --check
+
+# Check for FIXMEs.  This is in "comprehensive" so you can sabotage
+# the CI, but still get it all to run - useful for iterating through CI.
+maint-check-todos:
+  stage: test
+  script:
+    - maint/check-blocking-todos
+
+clippy:
+  stage: check
+  allow_failure: true
+  image: rustlang/rust@sha256:964fca3ef5836628cc4445dc00c91fb5acb4b010a91d9e8dd349b6abf32de881
+  script:
+    - maint/ci-clippy-nightly
+
+miri:
+  stage: test
+  image: rustlang/rust@sha256:964fca3ef5836628cc4445dc00c91fb5acb4b010a91d9e8dd349b6abf32de881
+  script:
+    - rustup +nightly component add miri
+    - maint/ci-test-miri
+
+# Check that the complete docs build without any warnings
+cargo-doc:
+  stage: test
+  script:
+    - apt-get update
+    - apt-get -y install jq
+    - cargo doc --locked --workspace --verbose --all-features --document-private-items --message-format=json >rustdoc.json
+    - jq --raw-output '. | select(.message.level) | .message.rendered' <rustdoc.json |tee rustdoc.errors
+    - test ! -s rustdoc.errors
+
+# Test our MSRV and Cargo.toml minimal versions
+minimal-versions:
+  stage: test
+  image: "rust:1.58.0"
+  script:
+    - mv Cargo.lock.minimal Cargo.lock
+    - cargo +1.58.0 test --locked --workspace --all-features
+
+# Test every commit
+every-commit:
+  stage: comprehensive
+  image: rustlang/rust@sha256:964fca3ef5836628cc4445dc00c91fb5acb4b010a91d9e8dd349b6abf32de881
+  script:
+    - apt-get update
+    - apt-get -y install git
+    - rustup +nightly component add miri
+    - maint/for-every-commit sh -ec 'maint/ci-test-full && maint/ci-test-miri'
+
+nightly:
+  stage: comprehensive
+  image: rustlang/rust:nightly-bullseye-slim
+  allow_failure: true
+  script:
+    - rustup +nightly component add miri
+    - maint/ci-test-full
+    - maint/ci-test-miri
+
+nightly-clippy:
+  stage: check
+  allow_failure: true
+  image: rustlang/rust@sha256:964fca3ef5836628cc4445dc00c91fb5acb4b010a91d9e8dd349b6abf32de881
+  script:
+    - maint/ci-clippy-nightly
