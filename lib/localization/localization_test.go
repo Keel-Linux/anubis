@@ -14,6 +14,7 @@ func TestLocalizationService(t *testing.T) {
 	service := NewLocalizationService()
 
 	loadingStrMap := map[string]string{
+		"ca":    "S’està carregant…",
 		"de":    "Wird geladen …",
 		"en":    "Loading...",
 		"es":    "Cargando...",
@@ -28,6 +29,7 @@ func TestLocalizationService(t *testing.T) {
 		"nn":    "Lastar inn...",
 		"pl":    "Ładowanie...",
 		"pt-BR": "Carregando...",
+		"pt-PT": "A carregar...",
 		"tr":    "Yükleniyor...",
 		"ru":    "Загрузка...",
 		"uk":    "Завантаження...",
@@ -36,6 +38,7 @@ func TestLocalizationService(t *testing.T) {
 		"zh-TW": "載入中...",
 		"sv":    "Laddar...",
 		"bg":    "Зареждане...",
+		"sk":    "Načítava sa...",
 	}
 
 	var keys []string
@@ -160,6 +163,9 @@ func TestAcceptLanguageQualityFactors(t *testing.T) {
 		{"zh_CN_regional", "zh-CN", "zh-CN"},
 		{"zh_TW_regional", "zh-TW", "zh-TW"},
 		{"pt_BR_regional", "pt-BR", "pt-BR"},
+		{"pt_PT_regional", "pt-PT", "pt-PT"},
+		{"simple_sk", "sk", "sk"},
+		{"sk_SK_with_lower_priority_cs", "sk-SK,cs;q=0.8,en;q=0.5", "sk"},
 		{"complex_header", "fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7,de;q=0.5", "fr"},
 	}
 
@@ -200,11 +206,11 @@ func TestAcceptLanguageUndetermined(t *testing.T) {
 
 			sl := &SimpleLocalizer{Localizer: service.GetLocalizerFromRequest(req)}
 
-			// T uses MustLocalize, so an unresolved message panics and serving the
-			// challenge page fails. GetLang alone cannot catch that: it swallows the
-			// lookup error and reports "en" either way.
 			if got := sl.T("making_sure_not_bot"); got == "" {
 				t.Errorf("Accept-Language %q: empty translation", tc.acceptLanguage)
+			}
+			if got := sl.T("making_sure_not_bot"); got == "making_sure_not_bot" {
+				t.Errorf("Accept-Language %q: translation lookup failed, no message for ID making_sure_not_bot", tc.acceptLanguage)
 			}
 			if got := sl.GetLang(); got != tc.expectedLang {
 				t.Errorf("Accept-Language %q: expected %s, got %s", tc.acceptLanguage, tc.expectedLang, got)

@@ -16,9 +16,9 @@ Last-Update: 2026-12-16
 ---
 --- a/cmd/anubis/main.go
 +++ b/cmd/anubis/main.go
-@@ -423,8 +423,10 @@ func run(ctx context.Context) {
- 		if err != nil {
- 			log.Fatal(err)
+@@ -473,8 +473,10 @@ func run(ctx context.Context) {
+ 			}
+ 			redirectDomainsList = append(redirectDomainsList, strings.TrimSpace(domain))
  		}
 +	} else if strings.TrimSpace(*target) == "" {
 +		lg.WarnContext(ctx, "REDIRECT_DOMAINS is not set and TARGET is empty: the /.within.website/?redir= page will redirect to any domain, see https://anubis.techaro.lol/docs/admin/configuration/redirect-domains")

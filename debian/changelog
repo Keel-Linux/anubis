@@ -1,3 +1,93 @@
+anubis (1.29.0-0+keel1) trixie; urgency=medium
+
+  * New upstream release 1.29.0, from upstream's anubis-src-vendor-1.29.0
+    tarball (tag v1.29.0, tag and commit signed). Upstream signs a new
+    key since 1.29.0, 6E0A732DA389BD84A94671A950DECCC1CAFDD9B6. The key
+    of 1.27.0, 833F64161167B501058C394756375DA2DF02ABFF, certifies it.
+    Upstream signs the release's DIGEST.sha256 and DIGEST.sha512, not
+    each tarball; debian/README.source says how to check them, and
+    debian/watch no longer asks for a signature file.
+    debian/upstream/signing-key.asc has the new key. 1.28.2-0+keel1 was
+    not released; this entry includes its changes.
+  * Security fixes since 1.27.0:
+    - GHSA-5gwm-367w-7fgj (1.28.0): a client that controls the PTR
+      records of its address could pass as a search engine crawler with
+      several PTR records; reverse DNS is now forward-confirmed. Keel's
+      policy allows YandexBot by forward-confirmed reverse DNS.
+    - #1989 (1.28.0): the hardening of upstream's security review: path
+      traversal in path rules, duplicate headers, query strings in
+      forwarded URIs, JA4H set by the client, DNSBL IPv6 answers and
+      caching, no caching of challenge and error pages by CDNs, short
+      HS512 secrets, malformed client addresses, honeypot log
+      permissions, and more.
+    - #1947 (1.28.0): redirect validation shared between pass-challenge
+      and the subrequest mode; ambiguous redir forms are refused.
+    - 1.29.0: elapsedTime values that are not finite, negative or too
+      large are refused; golang.org/x/net 0.62.0 (CVE-2026-97045,
+      CVE-2026-78661, in the OpenGraph parser, which Keel does not
+      enable).
+    - Go 1.27.3 or newer (CVE-2026-111943, upstream's changelog).
+  * Behaviour changes that reach Keel:
+    - A request with no or an empty User-Agent is denied
+      ((data)/bots/spec-violations.yaml, 1.28.0). Keel's policy gives
+      DENY the status 200, so such a client gets an error page with
+      HTTP 200.
+    - Cookies carry Max-Age as well as Expires (1.29.0).
+    - The default policy denies domain fronting (X-Tls-Sni-Name other
+      than Host, 1.28.0); Keel's nginx does not send that header.
+    - Thoth is gone (THOTH_* only warn, 1.28.0); Keel does not set them.
+    - A missing verification cookie is retried once (#2004, 1.28.0).
+    - The binding of a solution to the rule that issued it (1.28.0) is
+      relaxed again (#2165, 1.29.0).
+    - anubis --healthcheck dials the configured metrics listener, also
+      a unix socket, as Keel's METRICS_BIND is (1.29.0).
+  * The WebAssembly proof-of-work modules that anubis needs at start
+    come from upstream's signed anubis-src-vendor-npm-1.29.0.tar.gz, as
+    the gbp component wasm-modules/, checked against
+    wasm-modules/SHA256SUMS: baseline/, simd128/ and, new in 1.29.0,
+    mvp/ for browsers without the WebAssembly extensions. They cannot be
+    built with trixie and trixie-backports today (debian/README.source).
+    The wasm2js fallback is built here with upstream's binaryen 130 in
+    the source, run by the vendored wazero.
+  * New gbp component wasm-crates/: the crates.io sources of 46 crates
+    of upstream's Cargo.lock (the 42 that the modules are built from on
+    wasm32, and 4 that an offline cargo build needs), each .crate
+    checked against its checksum there. The two winapi-*-windows-gnu
+    crates are not carried: they hold only prebuilt Windows libraries.
+    With these sources the source package carries the corresponding
+    source of hashx (LGPL-3.0-only, in hashx.wasm) and of wee_alloc and
+    memory_units (MPL-2.0, in every module). debian/copyright lists each
+    crate's licence.
+  * npm component: the runtime entries of package-lock.json are those of
+    1.28.2 (preact 10.29.8, wasm-feature-detect 1.9.0).
+  * Build with golang-1.27-go from trixie-backports.
+  * autopkgtest: a challenge is told by its "randomData", as Anubis's
+    error and deny pages carry the anubis_challenge script too.
+  * Patches:
+    - challenge-without-gzip.patch: rebased. 1.28.0 (#1958) answers the
+      sampled refusal with the policy's DENY status, which is 200 in
+      Keel's policy, so the test checks the body as well. Upstream's
+      TestNonGzipClientGetsDenyStatus, which asserts that the refusal
+      happens, goes with the refusal. The refusal is still in 1.29.0.
+    - redir-same-host.patch: rewritten for 1.28. Upstream's
+      validateRedirect stays as it is; PassChallenge then also asks
+      redirectAllowed, before both of its redirects (after a solved
+      challenge, and the retry of a missing verification cookie). The
+      subrequest mode is not changed. New test
+      TestPassChallengeRedirectsToOwnOriginOnly. In 1.29.0 an empty
+      REDIRECT_DOMAINS still lets validateRedirect accept any host.
+    - redirect-domains-message.patch: rebased.
+    - redir-validate.patch: dropped, upstream's validateRedirect (#1947,
+      1.28.0) has the same checks.
+    - keep-cookie-of-request-without-cookie.patch: dropped, upstream made
+      the same fix (#1828, 1.28.0).
+    - redirect-domains-ipv6.patch: dropped, Keel Web leaves
+      REDIRECT_DOMAINS empty since 1.27.0-0+keel3 and nothing in Keel
+      sets it. An IPv6 literal in REDIRECT_DOMAINS again stops anubis at
+      start, as upstream does.
+
+ -- Marcos Méndez <mendez.foto@gmail.com>  Wed, 16 Dec 2026 18:00:00 +0000
+
 anubis (1.27.0-0+keel5) trixie; urgency=medium
 
   * anubis@.service runs as the system user _anubis, not as a dynamic

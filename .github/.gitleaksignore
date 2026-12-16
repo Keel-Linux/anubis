@@ -2,3 +2,6 @@
 # docs kubernetes.mdx: the name of an environment variable read from a
 # Kubernetes secretKeyRef (ED25519_PRIVATE_KEY_HEX), not a value.
 75b97eb03db9940eb43ccbaeacdda4cfc99ed778:docs/docs/admin/environments/kubernetes.mdx:generic-api-key:65
+# utils/scripts/assemble-release.sh: the fingerprint of upstream's public
+# release signing key (RELEASE_SIGNING_KEY), not a secret.
+4e810e8dd73131ce4254de5ffc634dea7c272712:utils/scripts/assemble-release.sh:generic-api-key:5

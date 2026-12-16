@@ -68,9 +68,10 @@ Policy
 crawlers (Googlebot, Bingbot, Applebot, DuckDuckBot and others) are
 allowed only from their published address ranges, or by forward-confirmed
 reverse DNS for Yandex; the same user agent from any other address is
-weighed like any browser and challenged. The rules marked "Requires a
-subscription to Thoth" (country and ASN) do nothing without THOTH_URL and
-THOTH_TOKEN.
+weighed like any browser and challenged. A request with no User-Agent,
+or an empty one, is denied (since 1.28.0). Thoth is gone since 1.28.0:
+the THOTH_* settings only give a warning; country and ASN rules use the
+geoip block of the policy file.
 
 REDIRECT_DOMAINS
 ----------------
