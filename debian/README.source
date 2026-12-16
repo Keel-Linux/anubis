@@ -1,0 +1,207 @@
+anubis source for Keel Linux
+============================
+
+Branches
+--------
+
+debian/sid   the Debian Go team's work-in-progress packaging, as on salsa
+             (go-team/packages/anubis, ITP #1102132), unchanged
+upstream     upstream imports; its history includes upstream's git history
+keel/trixie  this package, built for the Keel repository
+
+The layout is DEP-14's, with the tags upstream/<version> and
+keel/<debian-version>. `gbp buildpackage` builds the four orig tarballs from
+the upstream/<version> tag (there is no pristine-tar branch: the npm
+component is assembled, not released), and `dpkg-buildpackage -b` from a
+clone of keel/trixie works too, since the upstream branch carries
+everything the build reads.
+
+Upstream tarball and its three components
+-----------------------------------------
+
+The main tarball is upstream's anubis-src-vendor-VERSION.tar.gz from the
+GitHub release, which already contains vendor/ (go mod vendor). Since
+1.29.0 upstream signs no tarball: it signs the release's DIGEST.sha256
+and DIGEST.sha512 files (clearsigned). debian/upstream/signing-key.asc
+holds upstream's keys:
+
+  833F64161167B501058C394756375DA2DF02ABFF  Techaro Packages Signatures,
+                                            the key up to 1.28.2
+  6E0A732DA389BD84A94671A950DECCC1CAFDD9B6  Anubis Package signing
+                                            2026-12-05, the key since
+                                            1.29.0, certified by 833F...
+
+To check a new release, put DIGEST.sha256.asc, DIGEST.sha512.asc and the
+two anubis-src-vendor tarballs in one directory and run:
+
+  debian/verify-upstream DIRECTORY
+
+It checks the signatures of both DIGEST files with
+debian/upstream/signing-key.asc and the two tarballs against both, and
+fails on any difference. The build does not run it.
+
+When the signing key changes, add the new key only if a key that is
+already in the file certifies it (gpg --check-sigs shows "sig!" from it).
+
+The tree of the tarball is upstream's signed tag vVERSION plus vendor/
+and doc/; gbp import-orig --upstream-vcs-tag=vVERSION records the tag as
+the second parent of the import commit.
+
+The pre-commit hook of Keel checks only Keel's own files, not the files of
+upstream. To merge an import, make the merge commit on the upstream tree
+(the upstream tree is the first parent and keel/trixie is the second), so
+that the staged changes are only Keel's files.
+
+For 1.29.0 (checked 2026-12-16):
+
+  key 6E0A732DA389BD84A94671A950DECCC1CAFDD9B6 (created 2026-12-05) has
+    a good certification from 833F64161167B501058C394756375DA2DF02ABFF
+    (2026-12-06); 833F... is the key that signed 1.27.0 and 1.28.2,
+    taken from this file, not fetched again
+  DIGEST.sha256.asc and DIGEST.sha512.asc: good signatures by 6E0A...
+    (2026-12-10), and their bodies are the DIGEST files
+  anubis-src-vendor-1.29.0.tar.gz
+    sha256 64a1a57d301ba1f733543710362663e77ef84cb8246cd370ebed7ffc1f5e1a96
+  anubis-src-vendor-npm-1.29.0.tar.gz (source of wasm-modules/)
+    sha256 037b101bf401070779cd60ae637eb9cab380c06f736f2c261c427805115ad43c
+  both as in DIGEST.sha256 and DIGEST.sha512
+  tag v1.29.0 -> commit c2273e16ff8cf413564a25e747d4a521e12151cd, tag
+    and commit signed by 6E0A...; the tarball outside vendor/ and doc/
+    is that commit's tree, file for file
+
+npm/ (the "npm" component of gbp.conf) holds the runtime JavaScript
+dependencies that esbuild bundles into the challenge pages; nothing from
+npm/ is installed as is. They are the closure of "preact",
+"@aws-crypto/sha256-js" and "wasm-feature-detect" in package-lock.json:
+
+  preact, @aws-crypto/sha256-js, @aws-crypto/util, @aws-sdk/types,
+  @smithy/is-array-buffer, @smithy/types, @smithy/util-buffer-from,
+  @smithy/util-utf8, tslib, wasm-feature-detect
+
+To refresh it for a new upstream version, download each "resolved" URL of
+package-lock.json, check it against its "integrity" (sha512, base64), and
+unpack each tarball's package/ directory into npm/<name>. The development
+dependencies (esbuild, postcss, cssnano, playwright, ...) are not needed:
+esbuild comes from Debian and the CSS is bundled with esbuild. The
+runtime entries of package-lock.json are the same in 1.28.2 and 1.29.0,
+so npm/ is that of 1.28.2 (since 1.27.0: preact 10.29.3 to 10.29.8, and
+wasm-feature-detect 1.9.0 is new). The sha256 of each npm tarball:
+
+  5750638b4fb1e159e2a6eff84532d285511db49eeef2f698d6f8484d42e4a96a  @aws-crypto/sha256-js 5.2.0
+  42aa9abd7adb5928b922e009433f46df0613a57f18bace8dbfb43cd1d0f772d3  @aws-crypto/util 5.2.0
+  85c1c02cb4836e2911f9fbcc7c9e4f3fb14593f4442112aa1a455e7aa980bf82  @aws-sdk/types 3.840.0
+  34f42607b0756d7ac1251cbb89f24a92a7cb1511c6a23975ddd91fea2d6ef7bd  @smithy/is-array-buffer 2.2.0
+  03276b98544e9f9110d08a58bd8a7f5b6c01db1052ff64086d394294d8aa2c42  @smithy/types 4.3.1
+  25141bd3368b188c51e4de6380f74143e11ae93006b90d661971b3684174b1f8  @smithy/util-buffer-from 2.2.0
+  b137f56c3a32a49c883d0332e1c14bf413f5d7020395c650035b1f4ea2fa021a  @smithy/util-utf8 2.3.0
+  b18cb0a457f3d43c7bb30391a74ade7d13e03bc6e77915e061c70c0fe1123299  preact 10.29.8
+  66f635d5eeabae44807534976913a102cf615b9a045368359c9f79ae6ee2119e  tslib 2.8.1
+  c56c60a94f74cde3fd08abc609fc9ef97683b501acd40c2bc7eaf5ad2632c5b3  wasm-feature-detect 1.9.0
+
+wasm-modules/ (the "wasm-modules" component) holds the nine WebAssembly
+proof-of-work modules, baseline/, mvp/ (new in 1.29.0, for browsers that
+predate the WebAssembly extensions) and simd128/ for argon2id, hashx and
+sha256, copied unchanged from web/static/wasm/ of upstream's signed
+anubis-src-vendor-npm-VERSION.tar.gz; wasm-modules/SHA256SUMS lists them
+and debian/rules checks them against its own copy,
+debian/wasm-modules.sha256, before and after wasm2js runs. At each import,
+copy the new SHA256SUMS to debian/wasm-modules.sha256 after it was
+checked against the signed tarball. They are required at run time:
+web/embed.go embeds web/static, and at start lib/config.go runs Setup for
+every challenge method, which loads static/wasm/simd128/<method>.wasm (the
+server validates those challenges by running the module with wazero).
+Without them anubis does not start, even with a policy that uses none of
+these methods.
+
+Why upstream's build and not Keel's: building them from source with
+trixie and trixie-backports does not work today.
+- Rust for wasm32: trixie-backports has rustc and cargo 1.96.1 but
+  libstd-rust-dev-wasm32 only 1.94.1 or 1.93.1, and the standard library
+  must come from the same rustc. Trixie's own 1.85.1 matches, but the
+  build-dependency resolution of the CI and of a plain backports build
+  would then need pinning.
+- The crates: hashx and hybrid-array are not in Debian, and digest and
+  sha2 are at 0.10 where Cargo.lock needs 0.11. Their sources are in
+  wasm-crates/ (below), so this is no longer the obstacle.
+- wasm-opt and wasm2js: wasm/scripts/build_wasm.sh re-encodes every
+  module with wasm-opt for old browsers, and build_wasm2js.sh needs
+  binaryen 130; trixie has binaryen 120, which upstream says is too old.
+  Both scripts end at upstream's prebuilt utils/wasm/wasm2js/*_130.wasm
+  in any case.
+So the modules would be built from upstream's sources with an upstream
+prebuilt tool either way. The modules from the signed tarball are used
+instead, and the change is one step: when Debian has a matching Rust for
+wasm32 and binaryen 130, wasm-modules/ can go and debian/rules can run
+build_wasm.sh.
+
+The other generated files are built here: web/js/gen/wasm2js/*.wasm.js
+by wasm/scripts/build_wasm2js.sh from the baseline modules, with
+upstream's binaryen 130 build in the source (utils/wasm/wasm2js/
+wasm2js_130.wasm, Apache-2.0) run by the vendored wazero
+(utils/cmd/wazero-exec); and all JavaScript and CSS with esbuild.
+For 1.28.2 the argon2id and sha256 outputs are byte for byte those of
+upstream's npm vendor tarball; hashx.wasm.js differs in the choice of
+temporaries in a few functions (why was not found: upstream ran the
+same wasm2js_130.wasm under another runtime). It is the fallback for browsers without WebAssembly, run
+only by a policy that uses hashx; Keel's policy does not. Running
+wasm2js under wazero takes about ten minutes.
+
+wasm-crates/ (the "wasm-crates" component) holds the corresponding
+source of the modules: the crates.io source of the crates of upstream's
+Cargo.lock, at the version and checksum written there, unpacked, one
+directory NAME-VERSION each. Each .crate was downloaded from
+https://static.crates.io/crates/NAME/NAME-VERSION.crate and its sha256
+compared with the "checksum" of Cargo.lock before it was unpacked;
+wasm-crates/CRATES.sha256 lists those checksums. For 1.29.0 there are
+46 crates.
+
+The modules use 42 of them on wasm32:
+
+  cargo tree --locked --target wasm32-unknown-unknown -e normal,build \
+      --prefix none --workspace
+
+The other 4 (libc, cpufeatures 0.2 and 0.3, winapi) are carried because
+Cargo resolves the whole Cargo.lock for every target, so an offline
+build needs them. Two crates of Cargo.lock are not carried:
+winapi-i686-pc-windows-gnu 0.4.0 and winapi-x86_64-pc-windows-gnu 0.4.0
+are only prebuilt Windows import libraries, with no source, and only a
+Windows build links them. Nothing in wasm-crates/ is built or
+installed.
+
+To build the modules from these sources (checked for 1.29.0 with cargo
+1.96 on the host target: argon2id, hashx and sha256 build offline), in a
+copy of the source:
+- in each wasm-crates/NAME-VERSION, write .cargo-checksum.json as
+  {"files":{},"package":"<sha256 of CRATES.sha256>"};
+- make the two winapi-*-windows-gnu crates as empty stand-ins (a
+  Cargo.toml with their name and version, an empty src/lib.rs) with the
+  checksums of Cargo.lock in .cargo-checksum.json;
+- point Cargo at the directory, in .cargo/config.toml:
+    [source.crates-io]
+    replace-with = "keel"
+    [source.keel]
+    directory = "wasm-crates"
+- cargo build --offline --locked --release --target wasm32-unknown-unknown,
+  then wasm/scripts/build_wasm.sh for the wasm-opt step of each tier.
+
+Licences of the modules (debian/copyright): hashx.wasm contains hashx
+0.8.0, LGPL-3.0-only; every module contains wee_alloc 0.4.5 and
+memory_units 0.4.0, MPL-2.0. With the wasm/ sources, Cargo.lock and
+wasm-crates/, this source package holds all of the source of every
+module, so a user can change hashx and build hashx.wasm again (see
+above). equix, which 1.28.2 had in Cargo.lock, is not in 1.29.0.
+
+Generated files
+---------------
+
+The build regenerates the templ and stringer output with the vendored
+tools (go generate) and builds all JavaScript and CSS from source. The
+precompressed .gz, .zst and .br copies that web/build.sh writes are
+embedded but never served (anubis compresses on the fly).
+
+Towards Debian
+--------------
+
+Debian's Go team packages each module separately instead of vendoring;
+see debian/TODO.Debian for what remains before this can converge with
+the ITP.

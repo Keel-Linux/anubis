@@ -1,0 +1,11 @@
+version=4
+# Upstream's own source tarball with the Go modules vendored. Since 1.29.0
+# upstream signs no tarball itself: it signs the release's DIGEST.sha256
+# and DIGEST.sha512 (clearsigned, key in debian/upstream/signing-key.asc),
+# which uscan can not check, so debian/README.source says how to check a
+# new tarball by hand. The npm component is not watched: debian/README.source
+# says how to rebuild it from package-lock.json.
+opts="pgpmode=none,\
+      uversionmangle=s/(\d)[_\.\-\+]?(RC|rc|pre|dev|beta|alpha)[.]?(\d*)$/$1~$2$3/" \
+  https://github.com/TecharoHQ/anubis/releases \
+  (?:.*?/)?anubis-src-vendor-(\d[\d.]*)\.tar\.gz

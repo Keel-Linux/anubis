@@ -1,0 +1,29 @@
+#!/bin/sh
+set -e
+
+# anubis@.service runs as the system user _anubis (it used DynamicUser=
+# up to 1.27.0-0+keel4; debian/README.Debian says why it changed).
+if [ "$1" = configure ]; then
+    if ! getent group _anubis >/dev/null; then
+        addgroup --system _anubis
+    fi
+    if ! getent passwd _anubis >/dev/null; then
+        adduser --system --ingroup _anubis --no-create-home \
+            --home /nonexistent --gecos "Anubis HTTP defense proxy" _anubis
+    fi
+fi
+
+#DEBHELPER#
+
+# Restart only the instances that run (or wait to restart) now, so that
+# they use the new unit. A stopped or disabled instance stays as it is.
+# At the first start as _anubis, systemd moves the state and cache
+# directories of an instance out of /var/lib/private and /var/cache/private
+# and gives them to _anubis.
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+    systemctl try-restart 'anubis@*.service' ||
+        echo "anubis: an anubis@ instance did not restart; see systemctl status 'anubis@*'" >&2
+fi
+
+exit 0

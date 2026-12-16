@@ -1,0 +1,51 @@
+Status in Debian (checked 2026-10-01): ITP #1102132 is owned by Taavi
+Väänänen; the salsa repository go-team/packages/anubis (branch debian/sid
+here) was last touched on 2025-07-11 at 1.21.0~pre1 and does not build.
+Its TODO, as it stood:
+
+go dependencies needs to be packaged:
+* github.com/a-h/templ (Taavi is working on this)
+* github.com/facebookgo/flagenv
+  * Abandoned upstream, now lives in 'facebookarchive' github org
+* github.com/redis/go-redis/v9
+  * Unstable has a buggy v6
+
+go build errors related to 'thoth', a non-free addon service for Anubis, maybe could just be patched out?:
+src/github.com/TecharoHQ/anubis/internal/thoth/asnchecker.go:14:2: cannot find package "github.com/TecharoHQ/thoth-proto/gen/techaro/thoth/iptoasn/v1" in any of:
+src/github.com/TecharoHQ/anubis/internal/thoth/cachediptoasn.go:11:2: cannot find package "github.com/gaissmai/bart" in any of:
+
+needs investigation about vendoring:
+src/github.com/TecharoHQ/anubis/xess/xess.go:16:13: pattern *.css: no matching files found
+
+write proper package description
+
+frontend build process
+
+systemd integration
+
+What the keel/trixie branch answers, and what it does not:
+
+* frontend build process: done with Debian's esbuild alone (no npm,
+  postcss or cssnano), as Jérémy Lal suggested on the ITP. The npm
+  runtime dependencies are an embedded component; for Debian, preact
+  10 (node-preact 10.29 is in forky) and the AWS crypto helpers would be
+  build dependencies instead.
+* xess *.css: built by esbuild into xess/xess.min.css before go build.
+* systemd integration: anubis@.service, disabled, the system user
+  _anubis (DynamicUser up to 1.27.0-0+keel4), the key in a root-only
+  file copied into the runtime directory at start.
+* package description: written.
+* go dependencies: NOT done the Debian way. This build uses upstream's
+  vendor/ and golang-1.27-go from trixie-backports; Debian would package
+  the missing modules and build with dh-golang.
+
+Since 1.28 (keel/trixie, 2026-11-23):
+
+* The WebAssembly proof-of-work modules (wasm-modules/) are upstream's
+  builds, not built from source: Debian needs a Rust for wasm32 whose
+  standard library matches rustc, the crates hashx, hybrid-array and
+  digest/sha2 0.11 as packages, and binaryen 130 (debian/README.source).
+* hashx.wasm contains hashx (LGPL-3.0-only), and every module
+  wee_alloc and memory_units (MPL-2.0). Since 1.29.0 their sources, and
+  those of every other crate of the modules, are in wasm-crates/
+  (debian/README.source). Debian would use packaged crates instead.

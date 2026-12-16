@@ -1,0 +1,3 @@
+challenge-without-gzip.patch
+redir-same-host.patch
+redirect-domains-message.patch
