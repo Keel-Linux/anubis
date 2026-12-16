@@ -1,3 +1,29 @@
+anubis (1.27.0-0+keel5) trixie; urgency=medium
+
+  * anubis@.service runs as the system user _anubis, not as a dynamic
+    user. On Incus on a Debian 12 host with kernel 6.1, the host's
+    AppArmor profile refuses the lock that systemd takes for
+    DynamicUser=, and every start failed with 217/USER. The unit adds
+    RemoveIPC=yes and state and cache directories with mode 0700, which
+    DynamicUser= gave before. All instances now share one user
+    (debian/README.Debian).
+  * New debian/postinst: make the user and group _anubis, reload systemd
+    and restart only the anubis@ instances that run. A stopped or
+    disabled instance stays as it is. At the first start as _anubis,
+    systemd moves the state and cache of an instance out of
+    /var/lib/private and /var/cache/private. Depends: adduser.
+  * The start message about an empty REDIRECT_DOMAINS tells the truth
+    for this build (debian/patches/redirect-domains-message.patch): with
+    TARGET set, an INFO line says that pass-challenge redirects only to
+    the request's own origin; with TARGET empty or only spaces, the WARN
+    line stays and names the page that still redirects to any domain.
+  * New autopkgtest static-user: the process user is _anubis; an
+    instance that ran with DynamicUser=yes keeps its state, cache and
+    key after the restart, the directories are _anubis 0700; a stopped
+    instance stays stopped. behind-nginx asserts the user _anubis.
+
+ -- Marcos Méndez <mendez.foto@gmail.com>  Wed, 16 Dec 2026 16:30:00 +0000
+
 anubis (1.27.0-0+keel4) trixie; urgency=medium
 
   * Do not clear the auth cookie in the answer to a request that sent

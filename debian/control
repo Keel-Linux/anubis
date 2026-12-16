@@ -17,7 +17,8 @@ XS-Go-Import-Path: github.com/TecharoHQ/anubis
 
 Package: anubis
 Architecture: any
-Depends: ${misc:Depends},
+Depends: adduser,
+         ${misc:Depends},
          ${shlibs:Depends},
 Static-Built-Using: ${misc:Static-Built-Using}
 Description: proof-of-work HTTP proxy that challenges scraper bots

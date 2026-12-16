@@ -1,0 +1,30 @@
+Description: Make the REDIRECT_DOMAINS start message tell the truth for this build
+ Upstream warns at each start, while REDIRECT_DOMAINS is empty, that
+ Anubis will redirect to any domain. With redir-same-host.patch that is
+ not true for pass-challenge: it redirects only to the scheme, host and
+ port of the request. It stays true for the /.within.website/?redir=
+ page when TARGET is empty (no proxy, auth subrequest mode), because
+ that page compares the host of redir only with REDIRECT_DOMAINS.
+ .
+ With TARGET set, the message is now an INFO line that says what the
+ build does. With TARGET empty or only spaces (as main.go reads it: no
+ proxy), the WARN line stays and names the page that redirects to any
+ domain.
+Author: Marcos Mendez <mendez.foto@gmail.com>
+Forwarded: not-needed
+Last-Update: 2026-12-16
+---
+--- a/cmd/anubis/main.go
++++ b/cmd/anubis/main.go
+@@ -423,8 +423,10 @@ func run(ctx context.Context) {
+ 		if err != nil {
+ 			log.Fatal(err)
+ 		}
++	} else if strings.TrimSpace(*target) == "" {
++		lg.WarnContext(ctx, "REDIRECT_DOMAINS is not set and TARGET is empty: the /.within.website/?redir= page will redirect to any domain, see https://anubis.techaro.lol/docs/admin/configuration/redirect-domains")
+ 	} else {
+-		lg.WarnContext(ctx, "REDIRECT_DOMAINS is not set, Anubis will redirect to any domain, see https://anubis.techaro.lol/docs/admin/configuration/redirect-domains")
++		lg.InfoContext(ctx, "REDIRECT_DOMAINS is not set: after the challenge, Anubis redirects only to the scheme, host and port of the request (Debian patch redir-same-host)")
+ 	}
+ 
+ 	anubis.CookieName = *cookiePrefix + "-auth"

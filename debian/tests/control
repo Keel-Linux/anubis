@@ -6,3 +6,10 @@ Depends: anubis,
          openssl,
          procps,
 Restrictions: needs-root, isolation-container, breaks-testbed, allow-stderr
+
+Tests: static-user
+Depends: anubis,
+         curl,
+         openssl,
+         procps,
+Restrictions: needs-root, isolation-container, breaks-testbed, allow-stderr

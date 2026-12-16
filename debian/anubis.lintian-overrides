@@ -1,0 +1,4 @@
+# postinst restarts only the anubis@ instances that run, after the unit
+# changed from DynamicUser= to the user _anubis. deb-systemd-invoke has
+# no try-restart, and its restart starts a stopped instance.
+anubis: maintainer-script-calls-systemctl [postinst:*]

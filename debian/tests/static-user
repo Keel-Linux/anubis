@@ -1,0 +1,105 @@
+#!/bin/sh
+# anubis@.service runs as the system user _anubis, and an instance that
+# ran under DynamicUser=yes (the unit up to 1.27.0-0+keel4) keeps its
+# state, cache and key when it starts as _anubis: systemd moves
+# /var/lib/private/anubis/NAME and /var/cache/private/anubis/NAME back
+# and gives them to _anubis. The old unit is made again with a drop-in.
+set -eu
+
+I=migtest
+UNIT=anubis@$I.service
+DROPIN=/run/systemd/system/$UNIT.d
+
+pass() { echo "ok: $*"; }
+fail() { echo "FAIL: $*" >&2; journalctl -u "$UNIT" --no-pager | tail -30 >&2; exit 1; }
+
+cleanup() {
+    systemctl stop "$UNIT" 2>/dev/null || true
+    rm -rf "$DROPIN"
+    systemctl daemon-reload
+    rm -f /etc/anubis/$I.env /etc/anubis/$I.key
+    rm -rf /var/lib/anubis/$I /var/cache/anubis/$I \
+        /var/lib/private/anubis/$I /var/cache/private/anubis/$I
+}
+trap cleanup EXIT
+
+wait_healthy() {
+    i=0
+    until curl -fsS -o /dev/null http://127.0.0.1:9191/healthz 2>/dev/null; do
+        i=$((i + 1))
+        [ "$i" -lt 30 ] || fail "$UNIT did not become healthy"
+        sleep 1
+    done
+}
+
+getent passwd _anubis >/dev/null || fail "no user _anubis"
+getent group _anubis >/dev/null || fail "no group _anubis"
+pass "the package made the user and group _anubis"
+
+sed -e 's/^BIND=.*/BIND=127.0.0.1:8924/' \
+    -e 's/^METRICS_BIND=.*/METRICS_BIND=127.0.0.1:9191/' \
+    /etc/anubis/default.env > /etc/anubis/$I.env
+install -m 0600 /dev/null /etc/anubis/$I.key
+openssl rand -hex 32 > /etc/anubis/$I.key
+key_sum=$(sha256sum /etc/anubis/$I.key)
+
+# The unit of 1.27.0-0+keel4.
+mkdir -p "$DROPIN"
+cat > "$DROPIN/old-unit.conf" <<'CONF'
+[Service]
+User=
+Group=
+DynamicUser=yes
+ExecStartPre=
+ExecStartPre=+/bin/sh -ec 'install -m 0400 -o "$$(stat -c %%u /run/anubis/%i)" /etc/anubis/%i.key /run/anubis/%i/signing-key'
+CONF
+systemctl daemon-reload
+systemctl start "$UNIT"
+wait_healthy
+[ -d /var/lib/private/anubis/$I ] && [ -L /var/lib/anubis/$I ] \
+    || fail "the DynamicUser= unit did not use /var/lib/private"
+[ -d /var/cache/private/anubis/$I ] \
+    || fail "the DynamicUser= unit did not use /var/cache/private"
+echo state-marker > /var/lib/private/anubis/$I/marker
+echo cache-marker > /var/cache/private/anubis/$I/marker
+pass "DynamicUser= instance runs, state in /var/lib/private, markers written"
+
+# The upgrade: the new unit, then a restart as the postinst does it.
+rm -rf "$DROPIN"
+systemctl daemon-reload
+systemctl try-restart 'anubis@*.service'
+wait_healthy
+
+user=$(ps -o user= -C anubis | sort -u | tr -d ' ')
+[ "$user" = _anubis ] || fail "anubis runs as '$user', not _anubis"
+pass "anubis runs as _anubis after the restart"
+
+for d in /var/lib/anubis/$I /var/cache/anubis/$I; do
+    [ -d "$d" ] && [ ! -L "$d" ] || fail "$d is not a directory"
+    [ "$(stat -c '%U:%G %a' "$d")" = "_anubis:_anubis 700" ] \
+        || fail "$d is $(stat -c '%U:%G %a' "$d"), not _anubis:_anubis 700"
+    [ "$(stat -c %U "$d/marker")" = _anubis ] || fail "$d/marker is not owned by _anubis"
+done
+[ "$(cat /var/lib/anubis/$I/marker)" = state-marker ] || fail "state marker lost"
+[ "$(cat /var/cache/anubis/$I/marker)" = cache-marker ] || fail "cache marker lost"
+pass "state and cache moved to /var/lib/anubis/$I and /var/cache/anubis/$I, _anubis:_anubis 0700, markers kept"
+
+[ "$(sha256sum /etc/anubis/$I.key)" = "$key_sum" ] || fail "/etc/anubis/$I.key changed"
+[ "$(stat -c '%U %a' /etc/anubis/$I.key)" = "root 600" ] || fail "/etc/anubis/$I.key is not root 0600"
+[ "$(stat -c '%U %a' /run/anubis/$I/signing-key)" = "_anubis 400" ] \
+    || fail "the runtime key is not _anubis 0400"
+pass "/etc/anubis/$I.key unchanged, root 0600; runtime copy _anubis 0400"
+
+journalctl -u "$UNIT" --no-pager | grep -q 'generating random key' \
+    && fail "anubis used a random key"
+journalctl -u "$UNIT" --no-pager | grep -q 'Anubis will redirect to any domain' \
+    && fail "the start still says it redirects to any domain"
+journalctl -u "$UNIT" --no-pager | grep -q 'redirects only to the scheme, host and port of the request' \
+    || fail "no REDIRECT_DOMAINS INFO line at start"
+pass "the start says pass-challenge redirects only to the request's own origin"
+
+# A stopped instance stays stopped when the postinst restarts the others.
+systemctl stop "$UNIT"
+systemctl try-restart 'anubis@*.service'
+systemctl is-active --quiet "$UNIT" && fail "try-restart started a stopped instance"
+pass "try-restart leaves a stopped instance stopped"
