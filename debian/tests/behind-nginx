@@ -2,7 +2,7 @@
 # anubis@default behind trixie's nginx: a browser and an unverified
 # Googlebot get the challenge, a verified Googlebot and a plain client
 # reach the backend, the instance listens on the loopback only, runs as
-# a dynamic user, and does not start without its signing key.
+# the system user _anubis, and does not start without its signing key.
 set -eu
 
 FRONT=http://127.0.0.1:8080
@@ -76,8 +76,8 @@ journalctl -u anubis@default --no-pager | grep -q 'generating random key' \
     && fail "anubis used a random key instead of /etc/anubis/default.key"
 
 user=$(ps -o user= -C anubis | head -1 | tr -d ' ')
-[ -n "$user" ] && [ "$user" != root ] || fail "anubis runs as '$user'"
-pass "anubis runs as $user, not root"
+[ "$user" = _anubis ] || fail "anubis runs as '$user', not _anubis"
+pass "anubis runs as _anubis"
 
 listeners=$(ss -Hltnp | grep '"anubis"' | awk '{print $4}')
 echo "$listeners" | sed 's/^/   listens on /'

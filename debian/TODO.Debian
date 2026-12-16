@@ -31,8 +31,9 @@ What the keel/trixie branch answers, and what it does not:
   10 (node-preact 10.29 is in forky) and the AWS crypto helpers would be
   build dependencies instead.
 * xess *.css: built by esbuild into xess/xess.min.css before go build.
-* systemd integration: anubis@.service, disabled, DynamicUser, the key
-  in a root-only file copied into the runtime directory at start.
+* systemd integration: anubis@.service, disabled, the system user
+  _anubis (DynamicUser up to 1.27.0-0+keel4), the key in a root-only
+  file copied into the runtime directory at start.
 * package description: written.
 * go dependencies: NOT done the Debian way. This build uses upstream's
   vendor/ and golang-1.26-go from trixie-backports; Debian would package
